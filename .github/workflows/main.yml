@@ -15,24 +15,26 @@ jobs:
       - name: Extract ZIP
         run: unzip -o Nada-android.zip
 
-      - name: Configure Maven Central Mirror
+      - name: Configure Repositories & Mirror
         run: |
           mkdir -p ~/.gradle/init.d
           cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
           gradle.settingsEvaluated { settings ->
               def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
               [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
+                  repos.google()
                   def r = repos.maven { url = mirror }
                   repos.remove(r)
                   repos.addFirst(r)
               }
-              if (settings.dependencyResolutionManagement.repositoriesMode.get().name() != 'FAIL_ON_PROJECT_REPOS') {
-                  gradle.allprojects { proj ->
-                      proj.repositories {
-                          def r = maven { url = mirror }
-                          remove(r)
-                          addFirst(r)
-                      }
+          }
+          gradle.projectsEvaluated {
+              gradle.allprojects { proj ->
+                  if (!proj.repositories.isEmpty()) {
+                      proj.repositories.google()
+                      def r = proj.repositories.maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                      proj.repositories.remove(r)
+                      proj.repositories.addFirst(r)
                   }
               }
           }
