@@ -15,6 +15,51 @@ jobs:
       - name: Extract ZIP
         run: unzip -o Nada-android.zip
 
+      - name: Patch Kotlin Compatibility
+        run: |
+          python3 - << 'EOF'
+          import re, pathlib
+
+          base = pathlib.Path("Nada/app/src/main/java/id/nada/music")
+
+          # 1. Patch MainActivity.kt
+          ma = base / "MainActivity.kt"
+          txt = ma.read_text()
+          txt = re.sub(r'import\s+androidx\.compose\.material3\.(ExperimentalMaterial3ExpressiveApi|MaterialExpressiveTheme|MotionScheme)\s*\n', '', txt)
+          txt = re.sub(r'@file:OptIn\(\s*ExperimentalMaterial3ExpressiveApi::class\s*\)\s*\n', '', txt)
+          txt = re.sub(r'ExperimentalMaterial3ExpressiveApi::class\s*,\s*', '', txt)
+          txt = re.sub(r'\s*,\s*ExperimentalMaterial3ExpressiveApi::class', '', txt)
+          txt = txt.replace('MaterialExpressiveTheme(', 'androidx.compose.material3.MaterialTheme(')
+          txt = re.sub(r'\s*motionScheme\s*=\s*MotionScheme\.expressive\(\)\s*,?', '', txt)
+          ma.write_text(txt)
+
+          # 2. Patch Screens.kt
+          sc = base / "Screens.kt"
+          txt = sc.read_text()
+          txt = re.sub(r'import\s+androidx\.compose\.material3\.(ExperimentalMaterial3ExpressiveApi|LoadingIndicator)\s*\n', '', txt)
+          txt = re.sub(r'@file:OptIn\(\s*ExperimentalMaterial3ExpressiveApi::class\s*\)\s*\n', '', txt)
+          txt = re.sub(r'ExperimentalMaterial3ExpressiveApi::class\s*,\s*', '', txt)
+          txt = re.sub(r'\s*,\s*ExperimentalMaterial3ExpressiveApi::class', '', txt)
+          txt += """
+
+          @androidx.compose.runtime.Composable
+          private fun LoadingIndicator(
+              modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+              color: androidx.compose.ui.graphics.Color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+              containerColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified
+          ) {
+              androidx.compose.material3.CircularProgressIndicator(modifier = modifier, color = color)
+          }
+          """
+          sc.write_text(txt)
+
+          # 3. Patch Yt.kt
+          yt = base / "Yt.kt"
+          txt = yt.read_text()
+          txt = re.sub(r'(?<![\?\!])(\.body)\.([a-zA-Z_])', r'\1!!.\2', txt)
+          yt.write_text(txt)
+          EOF
+
       - name: Configure Repositories & Mirror
         run: |
           mkdir -p ~/.gradle/init.d
