@@ -15,6 +15,29 @@ jobs:
       - name: Extract ZIP
         run: unzip -o Nada-android.zip
 
+      - name: Configure Maven Central Mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/mirror.gradle
+          gradle.settingsEvaluated { settings ->
+              def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+              [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
+                  def r = repos.maven { url = mirror }
+                  repos.remove(r)
+                  repos.addFirst(r)
+              }
+              if (settings.dependencyResolutionManagement.repositoriesMode.get().name() != 'FAIL_ON_PROJECT_REPOS') {
+                  gradle.allprojects { proj ->
+                      proj.repositories {
+                          def r = maven { url = mirror }
+                          remove(r)
+                          addFirst(r)
+                      }
+                  }
+              }
+          }
+          EOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -24,11 +47,11 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.13'
 
       - name: Build Debug APK
         working-directory: Nada
-        run: gradle assembleDebug
+        run: gradle assembleDebug --max-workers=2
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
